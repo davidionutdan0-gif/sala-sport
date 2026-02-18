@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Program Sală Sport - Online</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+body {font-family: Arial; background:#eef2f7; margin:0; padding:20px;}
+h1{text-align:center;}
+table{width:100%; border-collapse:collapse; background:white; box-shadow:0 4px 10px rgba(0,0,0,0.1);} 
+th,td{border:1px solid #ddd; padding:6px; text-align:center; font-size:12px;}
+th{background:#1f2937;color:white;position:sticky;top:0;}
+.liber{background:#22c55e;color:white;}
+.rezervat{background:#ef4444;color:white;cursor:pointer;}
+.form-container{margin-top:30px;background:white;padding:20px;border-radius:10px;box-shadow:0 4px 10px rgba(0,0,0,0.1);} 
+select,input,button{padding:10px;margin:5px 0;width:100%;}
+button{background:#2563eb;color:white;border:none;border-radius:6px;cursor:pointer;}
+button:hover{background:#1d4ed8;}
+</style>
+</head>
+<body>
+
+<h1>Program Închiriere Sală Sport (Online)</h1>
+
+<table id="programTable">
+<thead>
+<tr>
+<th>Ora</th>
+<th>Luni</th>
+<th>Marți</th>
+<th>Miercuri</th>
+<th>Joi</th>
+<th>Vineri</th>
+<th>Sâmbătă</th>
+<th>Duminică</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<div class="form-container">
+<h2>Rezervare Interval</h2>
+<input type="text" id="nume" placeholder="Nume client">
+<label>Zi:</label>
+<select id="ziSelect"></select>
+<label>De la:</label>
+<select id="oraStart"></select>
+<label>Până la:</label>
+<select id="oraEnd"></select>
+<button onclick="rezervaInterval()">Rezervă</button>
+</div>
+
+<script>
+// CONFIGURARE FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSyAr4P6wmCzdLpClfldemaduS8QS8EmBDgM",
+  authDomain: "programsalasport.firebaseapp.com",
+  projectId: "programsalasport",
+  storageBucket: "programsalasport.firebasestorage.app",
+  messagingSenderId: "736242547875",
+  appId: "1:736242547875:web:c046848612a458561c9316"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+const zile=["Luni","Marți","Miercuri","Joi","Vineri","Sâmbătă","Duminică"];
+
+function genereazaOre(){
+const ore=[];let ora=8;let minut=0;
+while(!(ora===2 && minut===30)){
+ore.push(`${ora.toString().padStart(2,'0')}:${minut.toString().padStart(2,'0')}`);
+minut+=30;
+if(minut===60){minut=0;ora++;}
+if(ora===24)ora=0;
+}
+return ore;
+}
+
+const ore=genereazaOre();
+const tbody=document.querySelector("#programTable tbody");
+
+ore.forEach(ora=>{
+const row=document.createElement("tr");
+const oraCell=document.createElement("td");
+oraCell.textContent=ora;
+row.appendChild(oraCell);
+zile.forEach(zi=>{
+const cell=document.createElement("td");
+cell.classList.add("liber");
+cell.textContent="Liber";
+cell.dataset.zi=zi;
+cell.dataset.ora=ora;
+row.appendChild(cell);
+});
+tbody.appendChild(row);
+});
+
+// Sync în timp real
+function ascultaRezervari(){
+db.collection("rezervari").onSnapshot(snapshot=>{
+document.querySelectorAll("td[data-zi]").forEach(c=>{
+c.classList.remove("rezervat");
+c.classList.add("liber");
+c.textContent="Liber";
+});
+snapshot.forEach(doc=>{
+const data=doc.data();
+const cell=document.querySelector(`td[data-zi='${data.zi}'][data-ora='${data.ora}']`);
+if(cell){
+cell.classList.remove("liber");
+cell.classList.add("rezervat");
+cell.textContent=data.nume;
+}
+});
+});
+}
+
+function rezervaInterval(){
+const nume=document.getElementById("nume").value.trim();
+if(!nume){alert("Introdu numele.");return;}
+const zi=ziSelect.value;
+const startIndex=ore.indexOf(oraStart.value);
+const endIndex=ore.indexOf(oraEnd.value);
+if(endIndex<=startIndex){alert("Interval invalid.");return;}
+for(let i=startIndex;i<endIndex;i++){
+db.collection("rezervari").add({
+zi:zi,
+ora:ore[i],
+nume:nume
+});
+}
+}
+
+const ziSelect=document.getElementById("ziSelect");
+zile.forEach(zi=>{
+const opt=document.createElement("option");
+opt.value=zi;opt.textContent=zi;ziSelect.appendChild(opt);
+});
+
+const oraStart=document.getElementById("oraStart");
+const oraEnd=document.getElementById("oraEnd");
+ore.forEach(ora=>{
+const o1=document.createElement("option");o1.value=ora;o1.textContent=ora;oraStart.appendChild(o1);
+const o2=document.createElement("option");o2.value=ora;o2.textContent=ora;oraEnd.appendChild(o2);
+});
+
+ascultaRezervari();
+</script>
+
+</body>
+</html>
